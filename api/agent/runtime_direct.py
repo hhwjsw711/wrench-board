@@ -134,7 +134,14 @@ async def _run_agent_turn(
     # session pays 0.10x for the same prefix — the 50-90% input reduction
     # Anthropic advertises. Our tools list is large (16 custom tools) so
     # this is the big win.
-    cached_tools = list(tools)
+    # Anthropic-compatible gateways (e.g. DeepSeek /anthropic) reject client
+    # tools that carry an explicit `"type": "custom"` (422 unknown variant).
+    # The field is optional on the real Anthropic API (omitted == custom), so
+    # stripping it here is a no-op on Anthropic and fixes 422 on gateways.
+    cached_tools = [
+        {k: v for k, v in t.items() if not (k == "type" and v == "custom")}
+        for t in tools
+    ]
     if cached_tools:
         last = cached_tools[-1]
         if "cache_control" not in last:
